@@ -309,19 +309,42 @@ services:
       - next-backend
       - rocket-backend
 
-
-  redmine:
-    image: entint/redmine
-    build:
-      context: build/redmine
+  redmine-migrate:
+    image: redmine:6
     depends_on:
-      - openldap
       - db-redmine
     environment:
       - REDMINE_DB_POSTGRES=db
       - REDMINE_DB_USERNAME=$REDMINE_POSTGRES_USER
       - REDMINE_DB_PASSWORD=$REDMINE_POSTGRES_PASSWORD
       - REDMINE_DB_DATABASE=$REDMINE_POSTGRES_DB
+      - REDMINE_NO_DB_MIGRATE="1"
+      - REDMINE_PLUGINS_MIGRATE=true
+      - SECRET_KEY_BASE=$REDMINE_SECRET
+    command:
+      - bundle
+      - exec
+      - rake
+      - db:migrate
+    networks:
+      - redmine-backend
+    restart: "no"
+
+  redmine:
+    image: entint/redmine
+    build:
+      context: build/redmine
+    depends_on:
+      openldap:
+        condition: service_started
+      redmine-migrate:
+        condition: service_completed_successfully
+    environment:
+      - REDMINE_DB_POSTGRES=db
+      - REDMINE_DB_USERNAME=$REDMINE_POSTGRES_USER
+      - REDMINE_DB_PASSWORD=$REDMINE_POSTGRES_PASSWORD
+      - REDMINE_DB_DATABASE=$REDMINE_POSTGRES_DB
+      - REDMINE_NO_DB_MIGRATE="1"
       - REDMINE_PLUGINS_MIGRATE=true
       - SECRET_KEY_BASE=$REDMINE_SECRET
     volumes:
