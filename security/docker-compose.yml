@@ -1,0 +1,75 @@
+services:
+  semgrep:
+    image: semgrep/semgrep:latest
+    container_name: intranet-security-semgrep
+    working_dir: /src
+    volumes:
+      - ../:/src:ro
+      - ./reports:/reports
+    entrypoint: ["semgrep"]
+    command:
+      - scan
+      - --config
+      - auto
+      - --json-output
+      - /reports/semgrep.json
+      - /src
+    restart: "no"
+
+  gitleaks:
+    image: zricethezav/gitleaks:latest
+    container_name: intranet-security-gitleaks
+    working_dir: /src
+    volumes:
+      - ../:/src:ro
+      - ./reports:/reports
+    entrypoint: ["gitleaks"]
+    command:
+      - git
+      - '--log-opts=--all --full-history'
+      - --redact
+      - --verbose
+      - --report-format
+      - json
+      - --report-path
+      - /reports/gitleaks-git.json
+      - /src
+    restart: "no"
+
+  trivy:
+    image: aquasec/trivy:latest
+    container_name: intranet-security-trivy
+    working_dir: /src
+    volumes:
+      - ../:/src:ro
+      - ./reports:/reports
+      - trivy-cache:/root/.cache/
+    entrypoint: ["trivy"]
+    command:
+      - fs
+      - --scanners
+      - vuln,misconfig,secret
+      - --format
+      - json
+      - --output
+      - /reports/trivy.json
+      - /src
+    restart: "no"
+
+  shellcheck:
+    image: koalaman/shellcheck-alpine:latest
+    container_name: intranet-security-shellcheck
+    working_dir: /src
+    volumes:
+      - ../:/src:ro
+      - ./reports:/reports
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        find /src -type f -name '*.sh' -print0 |
+        xargs -0 -r shellcheck -s bash -f json
+        > /reports/shellcheck.json
+    restart: "no"
+
+volumes:
+  trivy-cache:
