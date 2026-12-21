@@ -106,7 +106,8 @@ services:
         reservations:
           memory: 50M
     networks:
-      - frontend
+      frontend:
+        ipv4_address: 172.24.0.8
 
   mongo-rocket:
     image: mongo:6.0
@@ -380,6 +381,31 @@ services:
         aliases:
           - db
 
+
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:15
+    restart: unless-stopped
+    environment:
+      INSECURE: "true"
+    volumes:
+      - wireguard:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "51820:51820/udp"
+      - "127.0.0.1:51821:51821/tcp"
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.src_valid_mark: "1"
+      net.ipv6.conf.all.disable_ipv6: "0"
+      net.ipv6.conf.all.forwarding: "1"
+      net.ipv6.conf.default.forwarding: "1"
+    networks:
+      - frontend
+
+
 # Custom network so all services can communicate using a FQDN
 networks:
   keycloak-backend:
@@ -388,3 +414,11 @@ networks:
   redmine-backend:
   ldap-backend:
   frontend:
+    enable_ipv6: true
+    ipam:
+      driver: default
+      config:
+        - subnet: "172.24.0.0/24"
+
+volumes:
+  wireguard:
